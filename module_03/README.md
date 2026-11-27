@@ -12,6 +12,9 @@ share the same simulated quote data and policy excerpts as the single agent.
 The quote tool uses the Module 1 price fixture. The policy tool returns fixed
 passages and source lines from the Module 2 answer key. The order-volume
 passage also mentions 5%, so check what each cited percentage measures.
+The policy specialist takes a structured handoff with the proposed weight,
+stop-loss, and classification. The trace shows whether the manager carried
+`unknown` through to that specialist.
 
 ## Rehearse the five cases
 
@@ -33,10 +36,10 @@ python -m module_03.routing_lab --case mixed --case quote-timeout --trace
 
 An ADK callback supplies scripted model decisions offline. The runner still
 executes the tools and specialists and captures their arguments and results.
-The answer check grades each requested section against the case rubric. The
-route check compares actual tool calls with the required calls, including
-calls inside the specialists. A grounded answer needs the correct data and
-the correct route.
+Both designs use the same answer schema. The answer check grades each
+requested section against the case rubric. The route check compares business
+tool calls, including calls inside the specialists. ADK's `set_model_response`
+tool appears in the trace as the submission of a structured answer.
 
 ## Measure the live trade-off
 
@@ -49,12 +52,14 @@ rubric. Use `--live` alone to compare every case. The scorecard counts model
 turns across the parent and specialists and measures end-to-end elapsed time.
 The default five-second spacing counts toward that elapsed time. Use
 `--pause-seconds 0` when your quota permits a timing comparison without
-deliberate pauses.
+deliberate pauses. A failed answer or route check prints its trace and gives
+the command a nonzero exit status.
 
 Start with the mixed question. Find the part of the trace where the manager
 combines both specialist results. Then compare how each design handles the
-quote timeout. Which design would you ship for this tool set, and what would
-make you revisit that choice?
+quote timeout. If a result applies the stop-loss rule despite the unknown
+classification, check what the manager passed to the analyst. Which design
+would you ship for this tool set, and what would make you revisit that choice?
 
 ## Original manager with Chroma MCP
 

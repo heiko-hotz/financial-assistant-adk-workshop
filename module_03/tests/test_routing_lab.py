@@ -2,7 +2,10 @@
 
 import unittest
 
-from module_03.routing_lab import Answer, CASES, answer_issues, benchmark
+from pydantic import ValidationError
+
+from module_03.policy_evidence import risk_passages
+from module_03.routing_lab import Answer, CASES, Trace, answer_issues, benchmark, build_agent
 
 
 class RoutingLabTest(unittest.IsolatedAsyncioTestCase):
@@ -33,3 +36,17 @@ class RoutingLabTest(unittest.IsolatedAsyncioTestCase):
         answer = expected.model_copy(deep=True)
         answer.policy.cap_citation = "order_volume"
         self.assertEqual(answer_issues(answer.model_dump_json(), expected), ("policy",))
+
+    def test_citation_can_use_the_exact_source_location(self):
+        expected = CASES["mixed"].expected
+        answer = expected.model_copy(deep=True)
+        passages = risk_passages()
+        answer.policy.cap_citation = passages["cap"].source
+        answer.policy.stop_loss_citation = passages["stop_loss"].source
+        self.assertEqual(answer_issues(answer.model_dump_json(), expected), ())
+
+    def test_policy_handoff_requires_explicit_classification(self):
+        manager = build_agent("manager", CASES["mixed"], before_model=None, trace=Trace())
+        analyst = next(tool.agent for tool in manager.tools if tool.name == "policy_analyst")
+        with self.assertRaises(ValidationError):
+            analyst.input_schema.model_validate({"proposed_weight_pct": 8, "stop_loss_below_entry_pct": 20})

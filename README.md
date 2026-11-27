@@ -21,7 +21,7 @@ You introduce hierarchy:
 
 ### Phase 3: The Organization (Module 4)
 You implement complex orchestration:
-*   **The Autonomous Team**: A full research department that can take a high-level goal (e.g., "Analyze our AI strategy"), break it down, perform iterative research loops with self-correction and compliance checks, and produce a polished executive memo.
+*   **The Research Team**: Run a bounded ADK review loop. Verify structured findings against retrieved passages, then write a cited memo or explain which evidence is missing.
 
 ## Workshop Structure
 
@@ -30,7 +30,7 @@ You implement complex orchestration:
 | **[Module 1](module_01/)** | **From a Quote Tool to Portfolio Skills** | Function Calling, Skill Loading, Skill Authoring |
 | **[Module 2](module_02/)** | **Build and Benchmark a RAG Analyst** | Chunking, Retrieval Evaluation, Grounding, MCP |
 | **[Module 3](module_03/)** | **Compare Direct Tool Use and Delegation** | AgentTool, Routing, Traces, Failure Handling |
-| **[Module 4](module_04/)** | **Complex Multi-Agent Systems** | Sequential & Loop Flows, Custom Logic, Self-Correction |
+| **[Module 4](module_04/)** | **Review Evidence Before Writing a Memo** | Workflow Graphs, Structured Output, Retries, Evidence Gates |
 
 ## Getting Started
 
@@ -101,6 +101,7 @@ python -m module_02.rag_lab
 See [Module 2](module_02/) for the experiment and the optional live ADK step.
 
 Run `python -m module_03.routing_lab` for the [Module 3 routing comparison](module_03/).
+Run `python -m module_04.review_lab` for the [Module 4 evidence review](module_04/).
 
 ### Free-tier rate limits
 

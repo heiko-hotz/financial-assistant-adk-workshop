@@ -104,9 +104,11 @@ index and look for any claim the tool output does not support.
 
 ## MCP and later modules
 
-The [MCP agent](rag_agent/agent.py) used by Modules 3 and 4 still uses the short
-sample documents and the bundled `demo_docs` collection. The architecture
+The original apps in Modules 3 and 4 use the [MCP agent](rag_agent/agent.py),
+short sample documents, and bundled `demo_docs` collection. The architecture
 diagram and [existing notebook](02_rag_agent.ipynb) describe that MCP example.
-The Python lab builds its own in-memory indexes over the longer corpus.
+The Python lab builds in-memory indexes over the longer corpus. The
+[routing](../module_03/) and [review](../module_04/) labs use fixed passages
+from its answer key so learners can compare the workflows on the same evidence.
 
 ![Module 2 MCP example architecture](adk-workshop-module2.png)

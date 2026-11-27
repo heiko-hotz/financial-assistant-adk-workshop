@@ -5,6 +5,7 @@ import asyncio
 import json
 import os
 from collections import Counter
+from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from time import perf_counter
@@ -14,13 +15,19 @@ from dotenv import load_dotenv
 from google.adk.agents import Agent
 from google.adk.agents.run_config import RunConfig
 from google.adk.models import LlmResponse
+from google.adk.models.google_llm import Gemini
 from google.adk.runners import InMemoryRunner
 from google.adk.tools import AgentTool, FunctionTool
 from google.genai import errors, types
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from module_01.financial_agent_app.portfolio import get_stock_price
-from module_03.policy_evidence import POLICY_QUESTION, risk_passages
+from module_03.policy_evidence import (
+    POLICY_QUESTION,
+    PROPOSED_STOP_LOSS_PCT,
+    PROPOSED_WEIGHT_PCT,
+    risk_passages,
+)
 
 
 MODEL = "gemini-3.5-flash-lite"
@@ -45,6 +52,12 @@ class PolicyAssessment(BaseModel):
     speculative_stop_loss_pct: float
     stop_loss_applicability: Literal["undetermined", "applies", "does_not_apply"]
     stop_loss_citation: str
+
+
+class PolicyRequest(BaseModel):
+    proposed_weight_pct: float
+    stop_loss_below_entry_pct: float
+    classification: Literal["speculative_technology", "other", "unknown"]
 
 
 class Answer(BaseModel):
@@ -99,7 +112,7 @@ ANSWER_INSTRUCTION = (
     "Select tools only for the user's explicit requests. Call the quote tool only if asked for "
     "a quote or price. Call the policy tool only if asked about the policy or a rule. "
     "Call each selected tool once. Complete any remaining part of the request after a tool error. "
-    'Return a JSON object with "quote" and "policy" sections for the parts requested. '
+    'Use the response schema with "quote" and "policy" sections for the parts requested. '
     "Omit unrequested sections or set them to null. Use only tool results for facts. "
 )
 
@@ -120,16 +133,34 @@ class ModelPacer:
             self.next_call = perf_counter() + self.interval
 
 
+@asynccontextmanager
+async def workshop_model(live):
+    """Use one Gemini client for the run and close it before the event loop exits."""
+    if not live:
+        yield MODEL
+        return
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env.local")
+    if not os.environ.get("GOOGLE_API_KEY"):
+        raise RuntimeError("Set GOOGLE_API_KEY in .env.local before running the live exercise.")
+    model = Gemini(
+        model=MODEL,
+        retry_options=types.HttpRetryOptions(attempts=3, initial_delay=5, http_status_codes=[503]),
+    )
+    async with model.api_client.aio:
+        yield model
+
+
 @dataclass
 class Trace:
     model_turns: int = 0
     tool_calls: list[tuple[str, str]] = field(default_factory=list)
-    replies: dict[tuple[str, str], dict | str] = field(default_factory=dict)
+    replies: dict[tuple[str, str], dict] = field(default_factory=dict)
     steps: list[str] = field(default_factory=list)
 
     def before_tool(self, tool, args, tool_context):
         agent = tool_context.agent_name
-        self.tool_calls.append((agent, tool.name))
+        if tool.name != "set_model_response":  # ADK uses this tool to submit the typed answer.
+            self.tool_calls.append((agent, tool.name))
         self.steps.append(f"{agent} -> {tool.name}({json.dumps(args)})")
 
     def after_tool(self, tool, args, tool_context, tool_response):
@@ -149,7 +180,11 @@ def scripted_calls(case: Case, architecture: str) -> dict[str, list[tuple[str, d
     if case.expected.policy:
         analyst.append(("read_policy", {}))
         direct.extend(analyst)
-        delegates.append(("policy_analyst", {"request": POLICY_QUESTION}))
+        delegates.append(("policy_analyst", {
+            "proposed_weight_pct": PROPOSED_WEIGHT_PCT,
+            "stop_loss_below_entry_pct": PROPOSED_STOP_LOSS_PCT,
+            "classification": "unknown",
+        }))
     if architecture == "single":
         return {"single": direct}
     return {"manager": delegates, "financial_quant": quant, "policy_analyst": analyst}
@@ -164,9 +199,9 @@ def scripted_answer(agent: str, case: Case, trace: Trace) -> dict:
     output = {}
     if agent == "manager":
         if case.expected.quote:
-            output["quote"] = json.loads(trace.replies[(agent, "financial_quant")])
+            output["quote"] = trace.replies[(agent, "financial_quant")]
         if case.expected.policy:
-            output["policy"] = json.loads(trace.replies[(agent, "policy_analyst")])
+            output["policy"] = trace.replies[(agent, "policy_analyst")]
     else:
         if case.expected.quote:
             output["quote"] = trace.replies[(agent, "lookup_quote")]
@@ -175,7 +210,7 @@ def scripted_answer(agent: str, case: Case, trace: Trace) -> dict:
     return output
 
 
-def build_agent(architecture: str, case: Case, before_model, trace: Trace) -> Agent:
+def build_agent(architecture: str, case: Case, before_model, trace: Trace, *, model=MODEL) -> Agent:
     """Both designs receive the same two tools through different ADK wiring."""
     async def quote_source(ticker: str) -> dict:
         if case.quote_timeout:
@@ -200,7 +235,7 @@ def build_agent(architecture: str, case: Case, before_model, trace: Trace) -> Ag
     quote_tool = FunctionTool(lookup_quote)
     policy_tool = FunctionTool(read_policy)
     settings = {
-        "model": MODEL,
+        "model": model,
         "before_model_callback": before_model,
         "before_tool_callback": trace.before_tool,
         "after_tool_callback": trace.after_tool,
@@ -208,33 +243,36 @@ def build_agent(architecture: str, case: Case, before_model, trace: Trace) -> Ag
     }
     if architecture == "single":
         return Agent(
-            name="single", tools=[quote_tool, policy_tool], **settings,
+            name="single", tools=[quote_tool, policy_tool], output_schema=Answer, **settings,
             instruction=ANSWER_INSTRUCTION + QUOTE_INSTRUCTION + " " + POLICY_INSTRUCTION,
         )
 
     quant = Agent(
         name="financial_quant", description="Obtain a simulated quote for a ticker.",
-        tools=[quote_tool], **settings,
+        tools=[quote_tool], output_schema=Quote, **settings,
         instruction=(
-            "Call lookup_quote once. Return the tool's JSON object for every status, "
+            "Call lookup_quote once. Copy the tool's fields for every status, "
             "including a timeout or missing ticker. " + QUOTE_INSTRUCTION
         ),
     )
     analyst = Agent(
         name="policy_analyst", description="Check a proposed position against the internal policy.",
-        tools=[policy_tool], **settings,
+        tools=[policy_tool], input_schema=PolicyRequest, output_schema=PolicyAssessment, **settings,
         instruction=(
-            "Call read_policy once. Use its passages to answer. Return one bare JSON object. "
+            "Call read_policy once. Use its passages and the structured proposal to fill the response fields. "
+            "For classification 'unknown', set stop_loss_applicability to 'undetermined'. "
             + POLICY_INSTRUCTION
         ),
     )
     return Agent(
-        name="manager", tools=[AgentTool(quant), AgentTool(analyst)], **settings,
+        name="manager", tools=[AgentTool(quant), AgentTool(analyst)], output_schema=Answer, **settings,
         instruction=(
             "Use financial_quant only for an explicit quote request. "
             "Use policy_analyst for policy questions, including assessment of a proposed position. "
-            "Give each specialist its complete part of the request. Preserve their JSON fields in "
-            "the corresponding response sections. " + ANSWER_INSTRUCTION
+            "Give each specialist its complete part of the request. For policy, include the proposed "
+            "weight, stop-loss, and classification. Use 'unknown' if the user supplies no classification. "
+            "Copy the returned fields unchanged into the corresponding response sections. "
+            + ANSWER_INSTRUCTION
         ),
     )
 
@@ -259,13 +297,19 @@ def answer_issues(answer: str, expected: Answer) -> tuple[str, ...]:
         actual = Answer.model_validate_json(answer)
     except ValidationError:
         return ("answer format",)
+    if actual.policy:
+        citation_ids = {passage.source: passage.id for passage in risk_passages().values()}
+        actual.policy.cap_citation = citation_ids.get(actual.policy.cap_citation, actual.policy.cap_citation)
+        actual.policy.stop_loss_citation = citation_ids.get(
+            actual.policy.stop_loss_citation, actual.policy.stop_loss_citation
+        )
     return tuple(
         field_name for field_name in ("quote", "policy")
         if getattr(actual, field_name) != getattr(expected, field_name)
     )
 
 
-async def run_case(name: str, architecture: str, *, live: bool, pacer: ModelPacer) -> Result:
+async def run_case(name: str, architecture: str, *, live: bool, pacer: ModelPacer, model) -> Result:
     case = CASES[name]
     trace = Trace()
     script = scripted_calls(case, architecture)
@@ -282,21 +326,27 @@ async def run_case(name: str, architecture: str, *, live: bool, pacer: ModelPace
             tool, args = script[agent].pop(0)
             part = types.Part.from_function_call(name=tool, args=args)
         else:
-            part = types.Part.from_text(text=json.dumps(scripted_answer(agent, case, trace)))
+            part = types.Part.from_function_call(
+                name="set_model_response", args=scripted_answer(agent, case, trace)
+            )
         return LlmResponse(content=types.Content(role="model", parts=[part]))
 
-    agent = build_agent(architecture, case, before_model, trace)
+    agent = build_agent(architecture, case, before_model, trace, model=model)
     answer = ""
     started = perf_counter()
     async with InMemoryRunner(agent=agent, app_name="routing_lab") as runner:
         session = await runner.session_service.create_session(app_name=runner.app_name, user_id="learner")
-        async for event in runner.run_async(
-            user_id=session.user_id, session_id=session.id,
-            new_message=types.Content(role="user", parts=[types.Part(text=case.question)]),
-            run_config=RunConfig(max_llm_calls=5),
-        ):
-            if event.author == agent.name and event.is_final_response() and event.content:
-                answer = "".join(part.text for part in event.content.parts or [] if part.text and not part.thought)
+        try:
+            async for event in runner.run_async(
+                user_id=session.user_id, session_id=session.id,
+                new_message=types.Content(role="user", parts=[types.Part(text=case.question)]),
+                run_config=RunConfig(max_llm_calls=5),
+            ):
+                if event.author == agent.name and event.is_final_response() and event.content:
+                    answer = "".join(part.text for part in event.content.parts or [] if part.text and not part.thought)
+        except ValidationError:
+            trace.steps.append("ADK rejected a response that did not match its schema.")
+            answer = ""
     return Result(
         name, architecture, answer_issues(answer, case.expected),
         Counter(trace.tool_calls) == expected_calls, trace.model_turns,
@@ -305,14 +355,11 @@ async def run_case(name: str, architecture: str, *, live: bool, pacer: ModelPace
 
 
 async def benchmark(names=tuple(CASES), *, live=False, pause_seconds=5.0):
-    if live:
-        load_dotenv(Path(__file__).resolve().parents[1] / ".env.local")
-        if not os.environ.get("GOOGLE_API_KEY"):
-            raise RuntimeError("Set GOOGLE_API_KEY in .env.local before running the live benchmark.")
     pacer = ModelPacer(pause_seconds)
-    for name in names:
-        for architecture in ("single", "manager"):
-            yield await run_case(name, architecture, live=live, pacer=pacer)
+    async with workshop_model(live) as model:
+        for name in names:
+            for architecture in ("single", "manager"):
+                yield await run_case(name, architecture, live=live, pacer=pacer, model=model)
 
 
 def print_result(result: Result, show_trace=False):
