@@ -17,7 +17,7 @@ You start by building individual experts:
 
 ### Phase 2: The Manager (Module 3)
 You introduce hierarchy:
-*   **The Manager**: A routing agent that understands user intent and delegates tasks to the appropriate specialist, synthesizing their outputs into a coherent answer.
+*   **The Manager**: Compare an agent with direct access to both tools against a manager that delegates to specialists. Measure answer quality, routing, model turns, and elapsed time.
 
 ### Phase 3: The Organization (Module 4)
 You implement complex orchestration:
@@ -29,7 +29,7 @@ You implement complex orchestration:
 | :--- | :--- | :--- |
 | **[Module 1](module_01/)** | **From a Quote Tool to Portfolio Skills** | Function Calling, Skill Loading, Skill Authoring |
 | **[Module 2](module_02/)** | **Build and Benchmark a RAG Analyst** | Chunking, Retrieval Evaluation, Grounding, MCP |
-| **[Module 3](module_03/)** | **Workflow Agents** | Hierarchical Delegation, Routing, State |
+| **[Module 3](module_03/)** | **Compare Direct Tool Use and Delegation** | AgentTool, Routing, Traces, Failure Handling |
 | **[Module 4](module_04/)** | **Complex Multi-Agent Systems** | Sequential & Loop Flows, Custom Logic, Self-Correction |
 
 ## Getting Started
@@ -99,6 +99,8 @@ python -m module_02.rag_lab
 ```
 
 See [Module 2](module_02/) for the experiment and the optional live ADK step.
+
+Run `python -m module_03.routing_lab` for the [Module 3 routing comparison](module_03/).
 
 ### Free-tier rate limits
 
