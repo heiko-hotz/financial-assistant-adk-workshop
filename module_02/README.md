@@ -104,11 +104,19 @@ index and look for any claim the tool output does not support.
 
 ## MCP and later modules
 
-The original apps in Modules 3 and 4 use the [MCP agent](rag_agent/agent.py),
-short sample documents, and bundled `demo_docs` collection. The architecture
-diagram and [existing notebook](02_rag_agent.ipynb) describe that MCP example.
-The Python lab builds in-memory indexes over the longer corpus. The
-[routing](../module_03/) and [review](../module_04/) labs use fixed passages
-from its answer key so learners can compare the workflows on the same evidence.
+The [notebook](02_rag_agent.ipynb) connects the chunking benchmark to MCP: it
+persists the winning chunked index to `rag_agent/lab_rag_db`
+(`lumenridge_corpus`), discovers Chroma tools through `McpToolset`
+(`chroma-mcp`), and lets you inspect live MCP tool calls in `adk web`:
+
+```bash
+CHROMA_COLLECTION=lumenridge_corpus adk web module_02
+```
+
+By default (without `CHROMA_COLLECTION`), [rag_agent/agent.py](rag_agent/agent.py)
+and the original apps in Modules 3 and 4 query the bundled `demo_docs`
+collection in `rag_agent/demo_rag_db`. The [routing](../module_03/) and
+[review](../module_04/) labs use fixed passages from the `rag_lab` answer key so
+learners can compare workflows on the same evidence.
 
 ![Module 2 MCP example architecture](adk-workshop-module2.png)
