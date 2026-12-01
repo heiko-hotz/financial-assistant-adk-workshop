@@ -65,7 +65,7 @@ You implement complex orchestration:
 
 The API key itself is free, and Gemini 3.5 Flash-Lite currently offers free-tier input and output subject to project-specific limits. Check **Rate Limit** in AI Studio for the limits that apply to your project. Free-tier prompts may be used to improve Google's products, so use only the simulated workshop documents—not confidential or customer data. Never commit `.env.local` or share your API key.
 
-### 3. Environment Setup
+### 3. Environment Setup (macOS / Linux)
 1.  **Clone the repository**:
     ```bash
     git clone https://github.com/heiko-hotz/financial-assistant-adk-workshop.git
@@ -82,6 +82,51 @@ The API key itself is free, and Gemini 3.5 Flash-Lite currently offers free-tier
     ```bash
     pip install 'google-adk[mcp]' google-genai python-dotenv chromadb uv jupyter
     ```
+
+### 3b. Environment Setup (Windows)
+1.  **Clone the repository**:
+    ```powershell
+    git clone https://github.com/heiko-hotz/financial-assistant-adk-workshop.git
+    cd financial-assistant-adk-workshop
+    ```
+
+2.  **Create and activate a virtual environment** (use `python` or `py -3` instead of `python3`):
+    *   **PowerShell**:
+        ```powershell
+        python -m venv .venv
+        .venv\Scripts\Activate.ps1
+        ```
+        *(If PowerShell blocks script execution, run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process` first, then rerun `.venv\Scripts\Activate.ps1`.)*
+    *   **Command Prompt (`cmd`)**:
+        ```cmd
+        python -m venv .venv
+        .venv\Scripts\activate.bat
+        ```
+
+3.  **Install dependencies** (use double quotes around `"google-adk[mcp]"`):
+    ```powershell
+    pip install "google-adk[mcp]" google-genai python-dotenv chromadb uv jupyter
+    ```
+    *(Optional — if running the Module 2 MCP notebook or `adk web`, pre-install `chroma-mcp` into `.venv\Scripts`):*
+    *   **PowerShell**:
+        ```powershell
+        $env:UV_TOOL_BIN_DIR = "$PWD\.venv\Scripts"
+        uv tool install --force --with "pydantic<2.14" chroma-mcp
+        ```
+    *   **Command Prompt (`cmd`)**:
+        ```cmd
+        set "UV_TOOL_BIN_DIR=%CD%\.venv\Scripts" && uv tool install --force --with "pydantic<2.14" chroma-mcp
+        ```
+
+4.  **Create `.env.local`** (avoiding a hidden `.txt` extension from Notepad):
+    *   **PowerShell**:
+        ```powershell
+        Set-Content -Path .env.local -Value "GOOGLE_API_KEY=your_api_key_here" -Encoding utf8
+        ```
+    *   **Command Prompt (`cmd`)** *(keep no space before `>` so no trailing space is added to the key)*:
+        ```cmd
+        echo GOOGLE_API_KEY=your_api_key_here>.env.local
+        ```
 
 ### 4. Running the Workshop
 Each module contains a Jupyter Notebook (`.ipynb`) for learning and a Python folder (e.g., `financial_agent_app/`) for the production-ready code.
