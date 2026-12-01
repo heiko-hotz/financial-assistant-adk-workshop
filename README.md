@@ -70,6 +70,7 @@ The API key itself is free, and Gemini 3.5 Flash-Lite currently offers free-tier
     ```bash
     git clone https://github.com/heiko-hotz/financial-assistant-adk-workshop.git
     cd financial-assistant-adk-workshop
+    git switch workshop-advanced
     ```
 
 2.  **Create a virtual environment**:
@@ -82,12 +83,17 @@ The API key itself is free, and Gemini 3.5 Flash-Lite currently offers free-tier
     ```bash
     pip install 'google-adk[mcp]' google-genai python-dotenv chromadb uv jupyter
     ```
+    *(Optional — if running the Module 2 MCP notebook or `adk web`, pre-install `chroma-mcp` into `.venv/bin`):*
+    ```bash
+    UV_TOOL_BIN_DIR=.venv/bin uv tool install --force --with "pydantic<2.14" chroma-mcp
+    ```
 
 ### 3b. Environment Setup (Windows)
 1.  **Clone the repository**:
     ```powershell
     git clone https://github.com/heiko-hotz/financial-assistant-adk-workshop.git
     cd financial-assistant-adk-workshop
+    git switch workshop-advanced
     ```
 
 2.  **Create and activate a virtual environment** (use `python` or `py -3` instead of `python3`):
