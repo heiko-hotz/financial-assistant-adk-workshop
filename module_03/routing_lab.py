@@ -309,7 +309,9 @@ def answer_issues(answer: str, expected: Answer) -> tuple[str, ...]:
     )
 
 
-async def run_case(name: str, architecture: str, *, live: bool, pacer: ModelPacer, model) -> Result:
+async def run_case(
+    name: str, architecture: str, *, live: bool, pacer: ModelPacer, model, agent_builder=build_agent
+) -> Result:
     case = CASES[name]
     trace = Trace()
     script = scripted_calls(case, architecture)
@@ -331,7 +333,7 @@ async def run_case(name: str, architecture: str, *, live: bool, pacer: ModelPace
             )
         return LlmResponse(content=types.Content(role="model", parts=[part]))
 
-    agent = build_agent(architecture, case, before_model, trace, model=model)
+    agent = agent_builder(architecture, case, before_model, trace, model=model)
     answer = ""
     started = perf_counter()
     async with InMemoryRunner(agent=agent, app_name="routing_lab") as runner:
@@ -354,12 +356,14 @@ async def run_case(name: str, architecture: str, *, live: bool, pacer: ModelPace
     )
 
 
-async def benchmark(names=tuple(CASES), *, live=False, pause_seconds=5.0):
+async def benchmark(names=tuple(CASES), *, live=False, pause_seconds=5.0, agent_builder=build_agent):
     pacer = ModelPacer(pause_seconds)
     async with workshop_model(live) as model:
         for name in names:
             for architecture in ("single", "manager"):
-                yield await run_case(name, architecture, live=live, pacer=pacer, model=model)
+                yield await run_case(
+                    name, architecture, live=live, pacer=pacer, model=model, agent_builder=agent_builder
+                )
 
 
 def print_result(result: Result, show_trace=False):

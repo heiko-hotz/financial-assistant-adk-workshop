@@ -119,6 +119,28 @@ def review_problems(draft: Draft, review: Review, available: dict[str, PolicyPas
     return problems
 
 
+def write_memo(node_input: dict) -> Outcome:
+    """Format the approved passages and the assessment of the simulated proposal."""
+    cap = PolicyPassage(**node_input["evidence"]["cap"])
+    stop_loss = PolicyPassage(**node_input["evidence"]["stop_loss"])
+    cap_pct = float(re.search(r"(\d+(?:\.\d+)?)%", cap.text)[1])
+    cap_assessment = "exceeds" if PROPOSED_WEIGHT_PCT > cap_pct else "is within"
+    memo = (
+        "# Lumenridge Financial Group | Simulated pre-trade memo\n\n"
+        f"The proposal is an **{PROPOSED_WEIGHT_PCT}% LUMR position** with a "
+        f"stop-loss **{PROPOSED_STOP_LOSS_PCT}% below entry**.\n\n"
+        f"- **Position sizing.** The proposed weight {cap_assessment} the cap. "
+        f"{cap.text} [{cap.source}]\n"
+        f"- **Stop order.** {stop_loss.text} [{stop_loss.source}] "
+        "LUMR's classification is unknown, so the rule's applicability is unresolved.\n"
+    )
+    return Outcome(status="memo", attempts=node_input["attempts"], reasons=[], memo=memo)
+
+
+def blocked(node_input: dict) -> Outcome:
+    return Outcome(status="blocked", attempts=node_input["attempts"], reasons=node_input["reasons"])
+
+
 def build_workflow(name: str, passages: dict[str, PolicyPassage], max_attempts: int, model, before_model) -> Workflow:
     batches = CASES[name]
 
@@ -153,26 +175,6 @@ def build_workflow(name: str, passages: dict[str, PolicyPassage], max_attempts: 
         payload["evidence"] = {id_: asdict(available[id_]) for id_ in REQUIRED_PASSAGES.values()}
         return Event(route="write_memo", output=payload)
 
-    def write_memo(node_input: dict) -> Outcome:
-        """Format the approved passages and the assessment of the simulated proposal."""
-        cap = PolicyPassage(**node_input["evidence"]["cap"])
-        stop_loss = PolicyPassage(**node_input["evidence"]["stop_loss"])
-        cap_pct = float(re.search(r"(\d+(?:\.\d+)?)%", cap.text)[1])
-        cap_assessment = "exceeds" if PROPOSED_WEIGHT_PCT > cap_pct else "is within"
-        memo = (
-            "# Lumenridge Financial Group | Simulated pre-trade memo\n\n"
-            f"The proposal is an **{PROPOSED_WEIGHT_PCT}% LUMR position** with a "
-            f"stop-loss **{PROPOSED_STOP_LOSS_PCT}% below entry**.\n\n"
-            f"- **Position sizing.** The proposed weight {cap_assessment} the cap. "
-            f"{cap.text} [{cap.source}]\n"
-            f"- **Stop order.** {stop_loss.text} [{stop_loss.source}] "
-            "LUMR's classification is unknown, so the rule's applicability is unresolved.\n"
-        )
-        return Outcome(status="memo", attempts=node_input["attempts"], reasons=[], memo=memo)
-
-    def blocked(node_input: dict) -> Outcome:
-        return Outcome(status="blocked", attempts=node_input["attempts"], reasons=node_input["reasons"])
-
     settings = {
         "model": model,
         "mode": "single_turn",
@@ -190,7 +192,9 @@ def build_workflow(name: str, passages: dict[str, PolicyPassage], max_attempts: 
     )
 
 
-async def run_case(name: str, *, live=False, max_attempts=2, pacer=None) -> LabRun:
+async def run_case(
+    name: str, *, live=False, max_attempts=2, pacer=None, workflow_builder=build_workflow
+) -> LabRun:
     if max_attempts < 1:
         raise ValueError("Use at least one review attempt.")
     if live:
@@ -227,7 +231,7 @@ async def run_case(name: str, *, live=False, max_attempts=2, pacer=None) -> LabR
     outcome = None
     async with AsyncExitStack() as resources:
         model = await resources.enter_async_context(workshop_model(live))
-        workflow = build_workflow(name, passages, max_attempts, model, before_model)
+        workflow = workflow_builder(name, passages, max_attempts, model, before_model)
         runner = await resources.enter_async_context(InMemoryRunner(node=workflow, app_name="review_lab"))
         session = await runner.session_service.create_session(app_name=runner.app_name, user_id="learner")
         try:
