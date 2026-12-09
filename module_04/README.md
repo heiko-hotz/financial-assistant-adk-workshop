@@ -25,8 +25,11 @@ The conditional edges and retry back-edge are part of the ADK
 
 ## Run the four cases
 
-Open [the notebook](04_complex_workflows.ipynb) or run these commands from the
-repository root in the workshop Python environment.
+Open [the notebook](04_complex_workflows.ipynb), or run these commands from the
+repository root with `.venv` activated (`source .venv/bin/activate` on
+macOS/Linux, `.venv\Scripts\Activate.ps1` in Windows PowerShell, or
+`.venv\Scripts\activate.bat` in Command Prompt). All `python -m` commands below
+work identically on macOS, Linux, and Windows.
 
 ```bash
 python -m module_04.review_lab
@@ -65,6 +68,7 @@ size from the 5% daily order-volume threshold.
 
 The [original research team](complex_agent/agent.py) uses `SequentialAgent`,
 `LoopAgent`, and the Module 2 MCP analyst. The diagram shows that flow.
-Run `python module_04/test_module_4.py` for its live smoke test.
+Run `python module_04/test_module_4.py` (`python module_04\test_module_4.py` in
+Windows Command Prompt) for its live smoke test.
 
 ![Original Module 4 research team and MCP architecture](adk-workshop-module4.png)
