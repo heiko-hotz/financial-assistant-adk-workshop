@@ -1,68 +1,74 @@
-# Module 4: Complex Multi-Agent Systems 🕸️
+# Module 4 | Review Evidence Before Writing a Memo
 
-Master the orchestration of **Complex Workflows** using specialized agents working in concert.
+Build on the LUMR policy case from Module 3. An analyst and a reviewer inspect
+the retrieved passages for a proposed 8% position with a 20% stop-loss. A Python
+gate chooses what the ADK workflow does with their structured responses.
 
-![ADK Workshop Module 4](adk-workshop-module4.png)
-
-## Overview
-
-In this module, you build a **Autonomous Research Team**—a production-grade system where specialized AI personas collaborate to perform deep financial research, validate findings, and generate executive-level reports.
-
-Unlike previous modules where a single agent handled tasks, this system uses **hierarchical orchestration** to break a complex problem (creating a strategy memo) into distinct phases: **Planning**, **Execution & Validation**, and **Reporting**.
-
-## Agent Architecture
-
-The core agent, `research_team`, is a **Sequential Agent** that orchestrates a three-stage pipeline:
-
-
-### 1. Goal Refiner (The Planner)
-*   **Type**: `Agent` (Gemini 3.5 Flash-Lite)
-*   **Role**: Acts as the project lead. It takes the user's high-level, potentially vague question (e.g., "AI strategy?") and expands it into a detailed, technical research prompt suitable for a specialist analyst.
-*   **Goal**: Ensure the downstream agents have clear, actionable instructions and use only facts retrieved from the simulated workshop documents.
-
-### 2. Research Loop (The Execution Engine)
-*   **Type**: `LoopAgent`
-*   **Role**: Iteratively researches and reviews information to ensure quality *before* the final report is written.
-*   **Components**:
-    *   **RAG Analyst**: (Reused from Module 2) Uses the RAG tools to fetch simulated data from the Lumenridge Financial Group docs.
-    *   **Compliance Officer**: (The Critic) Reviews the Analyst's findings for completeness, professional tone, and document support. It rejects unsupported claims and provides feedback for the next iteration. If the findings are fully grounded and sufficient, it outputs `READY_FOR_SUMMARY`.
-    *   **Termination Checker**: A custom `BaseAgent` that monitors the Compliance Officer. If the review starts with the `READY_FOR_SUMMARY` signal, it immediately stops the loop, preventing unnecessary API calls.
-
-### 3. Reporter (The Writer)
-*   **Type**: `Agent` (Gemini 3.5 Flash-Lite)
-*   **Role**: Uses only verified facts retrieved from the workshop documents to synthesize a polished **Lumenridge Financial Group Executive Memo**, without filling evidence gaps from general knowledge.
-*   **Output**: A professionally formatted Markdown document with headers, bullet points, and strategic insights.
-
-## Key Concepts Demonstrated
-
-*   **Agent Reuse**: Importing the `root_agent` from Module 2 (`rag_analyst`) to use as a sub-agent in this new system.
-*   **Loop Primitives**: Using `LoopAgent` for iterative refinement and self-correction.
-*   **Custom Control Logic**: Implementing `TerminationChecker` (`BaseAgent`) to programmatically control workflow state based on LLM output.
-*   **Sequential Pipelines**: Chaining agents where the output of one becomes the context for the next.
-
-## Output Example
-
-When you run this agent, you will see a trace of the team working:
-
-1.  **Goal Refiner**: *"I will research the specific technical pillars of..."*
-2.  **RAG Analyst**: *[Simulated Tool Calls to fetch docs]*
-3.  **Compliance Officer**: *"The data looks good. READY_FOR_SUMMARY."*
-4.  **Reporter**:
-
-    ```markdown
-    # Lumenridge Financial Group Executive Memo
-    **To:** Executive Leadership Team
-    **Subject:** AI Infrastructure Growth Strategy
-    ...
-    ```
-
-## How to Run
-
-You can test this complex workflow using the included test script:
-
-```bash
-python module_04/test_module_4.py
+```mermaid
+flowchart LR
+    Retrieve[Retrieve passages] --> Analyst[Analyst cites findings]
+    Analyst --> Review[Reviewer verifies citations]
+    Review --> Gate{Python evidence gate}
+    Gate -->|Complete evidence and approval| Memo[Write cited memo]
+    Gate -->|Attempts remain| Retrieve
+    Gate -->|Attempt limit reached| Stop[Return missing evidence]
 ```
 
-Or explore the architecture in the notebook:
-*   `04_complex_workflows.ipynb`
+The two ADK agents use Pydantic output schemas. The analyst supplies the
+required finding, passage ID, and full source sentence. The reviewer returns
+an approve or revise decision, the accepted findings, and any missing
+requirements. The [gate](review_lab.py) checks both findings against the
+passages retrieved on that attempt. It requires the single-stock cap and the
+complete speculative-tech stop-loss rule, including its qualification.
+The conditional edges and retry back-edge are part of the ADK
+[workflow graph](https://adk.dev/graphs/routes/).
+
+## Run the four cases
+
+Open [the notebook](04_complex_workflows.ipynb), or run these commands from the
+repository root with `.venv` activated (`source .venv/bin/activate` on
+macOS/Linux, `.venv\Scripts\Activate.ps1` in Windows PowerShell, or
+`.venv\Scripts\activate.bat` in Command Prompt). All `python -m` commands below
+work identically on macOS, Linux, and Windows.
+
+```bash
+python -m module_04.review_lab
+python -m module_04.review_lab --case retry --max-attempts 1
+```
+
+| Case | First retrieval and review | Outcome with two attempts |
+| --- | --- | --- |
+| Ready (`approved`) | Both required passages are retrieved and verified. | Write the memo on attempt 1. |
+| Recoverable (`retry`) | The stop-loss passage is missing. | Retrieve the missing passage and write the memo on attempt 2. |
+| Missing evidence | Every attempt lacks the stop-loss passage. | Stop after attempt 2 and name the missing evidence. |
+| False approval | The scripted reviewer cites a passage that was never retrieved. | Reject the approval and withhold the memo. |
+
+The writer receives only the passages that passed the gate. Its template
+shows that the proposed weight breaches the cap and flags that LUMR's
+classification is unknown. The reviewer is approving the evidence for a
+memo about the simulated proposal.
+
+## Use Gemini for the analyst and reviewer
+
+```bash
+python -m module_04.review_lab --live --case retry --case missing-evidence
+```
+
+The live workflow uses Gemini 3.5 Flash-Lite with the same fixed passage sets
+and attempt limits. It loads `GOOGLE_API_KEY` from `.env.local` and spaces
+Gemini calls at least five seconds apart. The offline false-approval case
+lets you exercise the gate against an intentionally incorrect review.
+
+Compare the first review in the retry case with the second. Then set the
+attempt limit to one and inspect why the same first review leads to a
+different outcome. Explain how the gate distinguishes the 5% cap on position
+size from the 5% daily order-volume threshold.
+
+## Original research team with Chroma MCP
+
+The [original research team](complex_agent/agent.py) uses `SequentialAgent`,
+`LoopAgent`, and the Module 2 MCP analyst. The diagram shows that flow.
+Run `python module_04/test_module_4.py` (`python module_04\test_module_4.py` in
+Windows Command Prompt) for its live smoke test.
+
+![Original Module 4 research team and MCP architecture](adk-workshop-module4.png)

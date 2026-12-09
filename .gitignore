@@ -39,6 +39,7 @@ ENV/
 # Project specific
 .adk/
 *.log
+module_02/rag_agent/lab_rag_db/
 
 # Local utility files
 adk_loop_verification.py
