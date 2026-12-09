@@ -23,7 +23,11 @@ creates a separate in-memory collection for each strategy.
 
 ## 1. Run the retrieval comparison
 
-From the repository root with the workshop Python environment activated, run:
+Open [the notebook](02_rag_agent.ipynb), or run these commands from the repository
+root with `.venv` activated (`source .venv/bin/activate` on macOS/Linux,
+`.venv\Scripts\Activate.ps1` in Windows PowerShell, or `.venv\Scripts\activate.bat`
+in Command Prompt). All `python -m module_02.rag_lab` commands below work
+identically on macOS, Linux, and Windows:
 
 ```bash
 python -m module_02.rag_lab
@@ -106,21 +110,28 @@ index and look for any claim the tool output does not support.
 The [notebook](02_rag_agent.ipynb) connects the chunking benchmark to MCP: it
 persists the winning chunked index to `rag_agent/lab_rag_db`
 (`lumenridge_corpus`), discovers Chroma tools through `McpToolset`
-(`chroma-mcp`), and lets you inspect live MCP tool calls in `adk web`:
+(`chroma-mcp`), and lets you inspect live MCP tool calls in `adk web` (if you
+haven't pre-installed `chroma-mcp` pinned to `pydantic<2.14`, see Step 2 in the
+[root README](../README.md#getting-started)):
 
 * **macOS / Linux:**
   ```bash
+  source .venv/bin/activate
   CHROMA_COLLECTION=lumenridge_corpus adk web module_02
   ```
 * **Windows (PowerShell):**
   ```powershell
+  .venv\Scripts\Activate.ps1
   $env:CHROMA_COLLECTION = "lumenridge_corpus"
   adk web module_02
   ```
 * **Windows (Command Prompt):**
   ```cmd
-  set CHROMA_COLLECTION=lumenridge_corpus && adk web module_02
+  .venv\Scripts\activate.bat
+  set "CHROMA_COLLECTION=lumenridge_corpus" && adk web module_02
   ```
+
+*(If your terminal is already inside `module_02`, replace `module_02` with `.` in the command for your shell above.)*
 
 By default (without `CHROMA_COLLECTION`), [rag_agent/agent.py](rag_agent/agent.py)
 and the original apps in Modules 3 and 4 query the bundled `demo_docs`

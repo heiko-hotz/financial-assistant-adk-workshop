@@ -18,8 +18,11 @@ stop-loss, and classification. The trace shows whether the manager carried
 
 ## Rehearse the five cases
 
-Open [the notebook](03_workflow_agent.ipynb) or run these commands from the
-repository root in the workshop Python environment.
+Open [the notebook](03_workflow_agent.ipynb), or run these commands from the
+repository root with `.venv` activated (`source .venv/bin/activate` on
+macOS/Linux, `.venv\Scripts\Activate.ps1` in Windows PowerShell, or
+`.venv\Scripts\activate.bat` in Command Prompt). All `python -m` commands below
+work identically on macOS, Linux, and Windows.
 
 ```bash
 python -m module_03.routing_lab
@@ -65,6 +68,7 @@ would you ship for this tool set, and what would make you revisit that choice?
 
 The [original manager app](manager_agent/agent.py) delegates to the Module 1
 assistant and the bundled Module 2 Chroma MCP agent. This diagram and
-`python module_03/test_module_3.py` exercise that integration.
+`python module_03/test_module_3.py` (`python module_03\test_module_3.py` in
+Windows Command Prompt) exercise that integration.
 
 ![Original Module 3 manager and MCP architecture](adk-workshop-module3.png)
