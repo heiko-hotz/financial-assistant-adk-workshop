@@ -95,8 +95,7 @@ prints the actual tool excerpts and then answers with references such as
 loads `GOOGLE_API_KEY` from the repository's `.env.local`.
 
 ```bash
-python -m module_02.rag_lab --strategy sections \
-  --ask 'What are the portfolio volatility ceiling and the required stop-loss for a speculative technology position?'
+python -m module_02.rag_lab --strategy sections --ask "What are the portfolio volatility ceiling and the required stop-loss for a speculative technology position?"
 ```
 
 Compare the agent's answer with the excerpts. Try the same question on another
@@ -109,9 +108,19 @@ persists the winning chunked index to `rag_agent/lab_rag_db`
 (`lumenridge_corpus`), discovers Chroma tools through `McpToolset`
 (`chroma-mcp`), and lets you inspect live MCP tool calls in `adk web`:
 
-```bash
-CHROMA_COLLECTION=lumenridge_corpus adk web module_02
-```
+* **macOS / Linux:**
+  ```bash
+  CHROMA_COLLECTION=lumenridge_corpus adk web module_02
+  ```
+* **Windows (PowerShell):**
+  ```powershell
+  $env:CHROMA_COLLECTION = "lumenridge_corpus"
+  adk web module_02
+  ```
+* **Windows (Command Prompt):**
+  ```cmd
+  set CHROMA_COLLECTION=lumenridge_corpus && adk web module_02
+  ```
 
 By default (without `CHROMA_COLLECTION`), [rag_agent/agent.py](rag_agent/agent.py)
 and the original apps in Modules 3 and 4 query the bundled `demo_docs`
