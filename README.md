@@ -88,7 +88,13 @@ You implement complex orchestration:
     python -m pip install --upgrade pip
     pip install "google-adk[mcp]" google-genai python-dotenv chromadb uv jupyter
     ```
-    *(If `numpy` fails with `metadata-generation-failed`, your Python version may be too new or 32-bit without prebuilt wheels. Retry with `pip install --only-binary=:all: "google-adk[mcp]" google-genai python-dotenv chromadb uv jupyter`, or create a 64-bit Python 3.12 environment by running `pip install uv` followed by `uv venv --python 3.12 .venv`.)*
+    *(If `numpy` fails with `metadata-generation-failed`, your Python version may be too new or 32-bit without prebuilt wheels. Retry with `pip install --only-binary=:all: "google-adk[mcp]" google-genai python-dotenv chromadb uv jupyter`, or recreate `.venv` with 64-bit Python 3.12 — deactivate first so Windows does not lock `uv.exe` inside the `.venv` being replaced:)*
+    ```powershell
+    deactivate
+    python -m pip install --user uv
+    python -m uv venv --python 3.12 --clear --seed .venv
+    ```
+    *(Works in both PowerShell and Command Prompt. Afterward, reactivate `.venv` from step 2 and rerun the `pip install` command above.)*
 
     *(Optional — if running the Module 2 MCP section or `adk web`, pre-install `chroma-mcp` into `.venv\Scripts`):*
     *   **PowerShell**:
